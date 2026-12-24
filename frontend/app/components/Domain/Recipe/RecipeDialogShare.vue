@@ -33,6 +33,7 @@
         </div>
       </v-card-text>
       <template v-else>
+        <CircleShareSection :recipe-id="recipeId" />
         <v-card-text>
           <v-menu
             v-model="datePickerMenu"
