@@ -247,3 +247,4 @@ Read `CONTRIBUTING.md` first. Its "Writing Style" section sets the rules for PR 
 - [Documentation](https://docs.mealie.io/)
 - [Contributors Guide](https://nightly.mealie.io/contributors/developers-guide/code-contributions/)
 - [Discord](https://discord.gg/QuStdQGSGK)
+This is a fork: read `fork/AGENTS.md` too, before you change anything.
