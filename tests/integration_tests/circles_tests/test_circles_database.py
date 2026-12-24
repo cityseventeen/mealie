@@ -66,7 +66,7 @@ def test_backup_and_restore_keep_circles(anna: Person, bruno: Person):
 
     assert anna.get(f"{CIRCLES}/{circle}") == detail
     assert bruno.sees(circle) == {"In the backup"}
-    assert bruno.get(f"{CIRCLES}/shares/{share}")["myCopy"] == "in-the-backup"
+    assert bruno.get(f"{CIRCLES}/shares/{share}")["myRecipe"] == "in-the-backup"
     assert anna.client.post(f"{CIRCLES}/invitations/preview", json={"token": token}).status_code == 200
 
 

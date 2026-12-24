@@ -8,6 +8,7 @@ from pydantic import UUID4
 
 from mealie.core.exceptions import NoEntryFound, PermissionDenied
 from mealie.db.models.circles import Circle, CircleShare
+from mealie.db.models.recipe.recipe import RecipeModel
 from mealie.lang.providers import Translator
 from mealie.repos.all_repositories import get_repositories
 from mealie.repos.circle_visibility import visible_circle_recipes_clause
@@ -136,8 +137,15 @@ class CircleRecipeService(BaseService):
         )
 
     def _summary_fields(
-        self, recipe: RecipeSummary, share: CircleShare, circle: Circle, owner_name: str, copy_slug: str | None
+        self,
+        recipe: RecipeSummary,
+        share: CircleShare,
+        circle: Circle,
+        role: str,
+        owner_name: str,
+        copy: RecipeModel | None,
     ) -> dict[str, Any]:
+        is_mine = recipe.user_id == self.user.id
         return {
             **recipe.model_dump(include=SHARED_FIELDS),
             "id": share.id,
@@ -145,8 +153,9 @@ class CircleRecipeService(BaseService):
             "circle_name": circle.name,
             "name": recipe.name,
             "owner_name": owner_name,
-            "is_mine": recipe.user_id == self.user.id,
-            "my_copy": copy_slug,
+            "is_mine": is_mine,
+            "my_recipe": recipe.slug if is_mine else (copy.slug if copy else None),
+            "can_remove": is_mine or role in MANAGERS,
             "image": recipe.image,
             "categories": [category.name for category in recipe.recipe_category],
             "tags": [tag.name for tag in recipe.tags],
@@ -154,7 +163,7 @@ class CircleRecipeService(BaseService):
         }
 
     def get_page(self, circle_id: UUID4, search: str | None, page: int, per_page: int) -> CircleRecipePagination:
-        circle, _ = self.circles.membership(circle_id)
+        circle, member = self.circles.membership(circle_id)
         # No order while searching: the repository sorts by relevance then
         order = {} if search else {"order_by": "name", "order_direction": OrderDirection.asc}
         found = self.all_repos.recipes.page_all(
@@ -178,8 +187,9 @@ class CircleRecipeService(BaseService):
                         recipe,
                         shares[recipe.id],
                         circle,
+                        member.role,
                         display_name(owners[recipe.user_id]),
-                        copies[recipe.id].slug if recipe.id in copies else None,
+                        copies.get(recipe.id),
                     )
                 )
                 for recipe in found.items
@@ -193,10 +203,11 @@ class CircleRecipeService(BaseService):
 
     def get_one(self, share_id: UUID4) -> CircleRecipeOut:
         share, circle = self._visible_share(share_id)
+        _, member = self.circles.membership(circle.id)
         recipe = self._shared_view(share)
         copy = self.circle_repo.copies_of([recipe.id], self.user.id).get(recipe.id)
         return CircleRecipeOut(
-            **self._summary_fields(recipe, share, circle, self._owner_name(recipe), copy.slug if copy else None),
+            **self._summary_fields(recipe, share, circle, member.role, self._owner_name(recipe), copy),
             source_url=recipe.org_url,
             tools=[tool.name for tool in recipe.tools],
             ingredients=[CircleIngredient.model_validate(row) for row in recipe.recipe_ingredient],

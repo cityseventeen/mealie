@@ -11,6 +11,11 @@ from mealie.schema.recipe.recipe_nutrition import Nutrition
 from mealie.schema.response.pagination import PaginationBase
 
 
+class CirclesInfo(MealieOutModel):
+    enabled: bool
+    """Always true: while circles are off, the route that returns this does not exist"""
+
+
 class CircleRole(StrEnum):
     owner = "owner"
     """One per circle. Can do everything, and is the only one who changes roles or deletes the circle."""
@@ -144,8 +149,10 @@ class CircleRecipeSummary(MealieOutModel):
     name: str
     owner_name: str
     is_mine: bool
-    my_copy: str | None = None
-    """The slug of the copy that the current user saved, if there is one"""
+    my_recipe: str | None = None
+    """The slug of the current user's own version: the original if it is theirs, or else the copy they saved"""
+    can_remove: bool
+    """Whether the current user can take the recipe out of the circle"""
     image: str | None = None
     """Changes when the image does. The image itself is at `/api/circles/shares/{id}/images/`."""
     description: str = ""
@@ -204,6 +211,7 @@ class CircleStep(MealieOutModel):
     title: str | None = None
     summary: str | None = None
     text: str
+    duration_seconds: int | None = None
     model_config = ConfigDict(from_attributes=True)
 
 

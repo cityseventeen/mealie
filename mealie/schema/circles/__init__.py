@@ -21,6 +21,7 @@ from .circle import (
     CircleRole,
     CircleShareCreate,
     CircleShareOut,
+    CirclesInfo,
     CircleStep,
     CircleSubstitution,
     CircleSummary,
@@ -56,5 +57,6 @@ __all__ = [
     "CircleSummary",
     "CircleUnit",
     "CircleUpdate",
+    "CirclesInfo",
     "RecipeCircles",
 ]

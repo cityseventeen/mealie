@@ -108,6 +108,12 @@ def test_a_shared_recipe_is_complete_for_members_and_hidden_from_others(scene: S
     assert detail["ownerName"] == scene.anna.user.full_name
     assert detail["circleName"] == "Family"
     assert not detail["isMine"]
+    assert not detail["canRemove"]
+    assert detail["myRecipe"] is None
+    own = scene.anna.get(share_paths(scene.shares["anna"])[0])
+    assert (own["isMine"], own["canRemove"], own["myRecipe"]) == (True, True, scene.recipes["anna"].slug)
+    # Anna owns the circle, so she can take out Bruno's recipe too
+    assert scene.anna.get(share_paths(scene.shares["bruno"])[0])["canRemove"]
 
     assert_hidden(scene.carla, scene.shares["anna"])
     assert_hidden(scene.anna, scene.shares["carla"])
@@ -115,6 +121,7 @@ def test_a_shared_recipe_is_complete_for_members_and_hidden_from_others(scene: S
 
 def test_nothing_is_visible_without_logging_in(scene: Scene):
     scene.anna.client.cookies.clear()
+    assert scene.anna.client.get(f"{CIRCLES}/about").json() == {"enabled": True}
     for path in [CIRCLES, f"{CIRCLES}/{scene.family}/recipes", *share_paths(scene.shares["anna"])]:
         assert scene.anna.client.get(path).status_code == 401
 

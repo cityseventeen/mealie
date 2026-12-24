@@ -108,7 +108,7 @@ def test_a_copy_is_complete_independent_and_remembers_the_original(anna: Person,
     shared = bruno.get(f"{CIRCLES}/shares/{share}")
     assert shared["ingredients"][0]["display"] == "2 pinch saffron fresh"
     assert shared["ingredients"][0]["substitutions"][0]["substituteFood"]["name"] == "turmeric"
-    assert shared["myCopy"] is None
+    assert shared["myRecipe"] is None
 
     result = bruno.post(f"{CIRCLES}/shares/{share}/copy", status=200)
     assert result == {"slug": "risotto", "created": True}
@@ -145,7 +145,7 @@ def test_a_copy_is_complete_independent_and_remembers_the_original(anna: Person,
 
     # A second click returns the same copy
     assert bruno.post(f"{CIRCLES}/shares/{share}/copy", status=200) == {"slug": "risotto", "created": False}
-    assert bruno.get(f"{CIRCLES}/shares/{share}")["myCopy"] == "risotto"
+    assert bruno.get(f"{CIRCLES}/shares/{share}")["myRecipe"] == "risotto"
     anna.call("POST", f"{CIRCLES}/shares/{share}/copy", 403)
 
     # Neither side changes the other
@@ -178,5 +178,5 @@ def test_a_copy_can_be_deleted_and_saved_again(anna: Person, bruno: Person):
     share = anna.share(circle, anna.recipe("Soup"))
     bruno.post(f"{CIRCLES}/shares/{share}/copy", status=200)
     bruno.call("DELETE", "/api/recipes/soup")
-    assert bruno.get(f"{CIRCLES}/shares/{share}")["myCopy"] is None
+    assert bruno.get(f"{CIRCLES}/shares/{share}")["myRecipe"] is None
     assert bruno.post(f"{CIRCLES}/shares/{share}/copy", status=200)["created"]
