@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 ROW = re.compile(r"^\|\s*`(?P<path>[^`]+)`\s*\|\s*(?P<added>\d+)\s*\|\s*(?P<removed>\d+)\s*\|\s*(?P<reason>.*?)\s*\|$")
+RELEASE = re.compile(r"^v\d+\.\d+\.\d+$")
 
 type Changes = dict[str, tuple[int, int]]
 
@@ -27,7 +28,11 @@ def git(repo: Path, *args: str) -> str:
 
 
 def find_base(repo: Path) -> str:
-    return git(repo, "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*", "HEAD").strip()
+    tags = git(repo, "tag", "--merged", "HEAD", "--sort=-version:refname").split()
+    # `git describe` is not enough: after an update it can still pick the release the fork had before.
+    if base := next((tag for tag in tags if RELEASE.match(tag)), None):
+        return base
+    raise SystemExit("No upstream release tag found. Run: git fetch upstream --tags")
 
 
 def touched_upstream_files(repo: Path, base: str) -> Changes:

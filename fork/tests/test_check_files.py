@@ -80,6 +80,20 @@ class CheckFilesTest(unittest.TestCase):
         self.write("città.txt", "one\ntwo\n")
         self.assertIn("città.txt: changed (+1 -0)", self.check()[1])
 
+    def test_base_moves_to_the_release_that_an_update_merged(self) -> None:
+        self.git("branch", "fork-branch")
+        self.write("app.py", "one\ntwo\nupstream\n")
+        self.git("commit", "-qam", "upstream work")
+        self.git("tag", "v1.10.0")
+        self.git("tag", "v2.0.0-beta")
+        self.git("checkout", "-q", "fork-branch")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "fork: rules")
+        self.git("merge", "-q", "--no-ff", "-m", "fork: update", "v1.10.0")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        self.assertIn("against v1.10.0", output)
+
     def test_stale_and_unexplained_entries_fail(self) -> None:
         self.write("fork/FILES.md", HEADER + "| `app.py` | 1 | 0 |  |\n")
         code, output = self.check()
