@@ -11,6 +11,14 @@ Persone di gruppi diversi si condividono le ricette che scelgono. Ogni persona r
 
 Spegnerle non cancella i dati: riaccendendole tornano.
 
+Per costruire l'immagine Docker del fork:
+
+```
+python fork/build_image.py
+```
+
+Se un antivirus come Avast controlla il traffico HTTPS, i download falliscono con "unknown issuer". In quel caso esporta il suo certificato e passalo con `--ca certificato.pem`.
+
 ## Come funzionano
 
 - **Condividere** collega una ricetta a una cerchia. Non la copia. Può farlo solo il proprietario della ricetta.
