@@ -25,12 +25,14 @@ Se un antivirus come Avast controlla il traffico HTTPS, i download falliscono co
 - **Chi vede cosa** è deciso solo in `mealie/repos/circle_visibility.py`: servono la condivisione, chi guarda tra i membri e il proprietario attuale tra i membri. Elenchi, ricerca, ricetta, foto, allegati, PDF e copie passano tutti da lì. Ogni nuova funzione deve fare lo stesso.
 - **Copie:** finiscono nel gruppo di chi le salva, con foto e allegati, e ricordano ricetta, persona e cerchia di origine. Restano anche se l'originale sparisce.
 - **Uscita:** le condivisioni di chi esce vengono cancellate, quindi rientrando non tornano da sole.
-- **Ruoli:** un solo proprietario, che può passare il ruolo. Gli amministratori invitano, tolgono i membri e tolgono ricette dalla cerchia. Se l'account del proprietario viene eliminato, la cerchia passa all'amministratore più anziano, o al membro più anziano.
+- **Ruoli:** un solo proprietario, che può passare il ruolo. Se due richieste arrivano insieme, vale solo la prima. Gli amministratori invitano, tolgono i membri e tolgono ricette dalla cerchia. Se l'account del proprietario viene eliminato, la cerchia passa all'amministratore più anziano, o al membro più anziano.
 - **Inviti:** link con scadenza e numero di persone. Nel database c'è solo l'impronta del codice. Chi non ha un account può crearlo dal link e riceve un gruppo privato tutto suo, ma solo se chi invita ha il permesso di Mealie "può invitare".
 
 ## Foto
 
-Le rotte `/api/media/...` di Mealie non chiedono l'accesso a nessuno: basta conoscere l'identificativo della ricetta. Per questo le cerchie non lo mostrano mai. I membri vedono l'identificativo della condivisione e scaricano le foto da `/api/circles/shares/...`, che controlla ogni richiesta e chiede al browser di non conservarle.
+Le rotte `/api/media/...` di Mealie non chiedono l'accesso a nessuno: basta conoscere l'identificativo della ricetta. Per questo le cerchie non lo mostrano mai. I membri vedono l'identificativo della condivisione e scaricano le foto da `/api/circles/shares/...`, che controlla ogni richiesta e chiede al browser di non conservarle. Nei testi della ricetta, sia in elenco sia aperta, i collegamenti ai suoi file vengono riscritti allo stesso modo.
+
+Resta un limite: se il testo contiene un collegamento alla foto di un'altra ricetta, chi lo legge può aprire le foto di quell'altra ricetta, anche se non è condivisa.
 
 ## Database
 
@@ -46,7 +48,7 @@ Le tabelle hanno il prefisso `circles_` e una catena di migrazioni propria in `m
 - Le ricette condivise non compaiono nella ricerca principale, nel piano pasti, nella spesa o nei ricettari. Per usarle lì si salva una copia.
 - Di una ricetta collegata a un ingrediente si vede solo il nome.
 - L'amministratore del server può vedere tutto.
-- Nel proporle all'originale: migrazione standard, testi in `en-US.json`, impostazioni in `settings.py`, client in `client-user.ts`, e niente agganci in `init_db.py` e `alchemy_exporter.py`.
+- Nel proporle all'originale: migrazione standard, testi in `en-US.json` (l'italiano resta solo qui: là le traduzioni passano da Crowdin), impostazioni in `settings.py`, client in `client-user.ts`, e niente agganci in `init_db.py` e `alchemy_exporter.py`.
 
 ## Test
 
