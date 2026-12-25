@@ -219,6 +219,7 @@ const createLinks = computed(() => [
   },
 ]);
 
+const circleLinks = useCircleSidebarLinks();
 const topLinks = computed<SideBarLink[]>(() => [
   {
     icon: $globals.icons.silverwareForkKnife,
@@ -256,6 +257,7 @@ const topLinks = computed<SideBarLink[]>(() => [
     title: i18n.t("cookbook.cookbooks"),
     restricted: true,
   },
+  ...circleLinks.value,
   {
     icon: $globals.icons.organizers,
     title: i18n.t("general.organizers"),
