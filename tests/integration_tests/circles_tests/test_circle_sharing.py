@@ -53,6 +53,17 @@ def test_edits_by_the_owner_show_up_because_a_share_is_a_link(anna: Person, brun
     assert bruno.get(f"{CIRCLES}/shares/{share}")["name"] == "After"
 
 
+def test_a_recipe_without_a_description_can_be_listed_opened_and_copied(anna: Person, bruno: Person):
+    circle = anna.circle()
+    anna.invite(circle, bruno)
+    recipe = anna.recipe("Plain", description=None)
+    assert recipe.description is None
+    share = anna.share(circle, recipe)
+    assert bruno.sees(circle) == {"Plain"}
+    assert bruno.get(f"{CIRCLES}/shares/{share}")["description"] == ""
+    assert bruno.post(f"{CIRCLES}/shares/{share}/copy", status=200)["created"]
+
+
 def test_pages_are_sorted_by_name(anna: Person):
     circle = anna.circle()
     for name in ("Pear", "apple", "Fig"):

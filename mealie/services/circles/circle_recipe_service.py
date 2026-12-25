@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from pydantic import UUID4
+from pydantic import UUID4, BaseModel
 
 from mealie.core.exceptions import NoEntryFound, PermissionDenied
 from mealie.db.models.circles import Circle, CircleShare
@@ -38,7 +38,6 @@ from mealie.services.recipe.recipe_service import RecipeService
 from .circle_service import MANAGERS, CircleService, display_name
 
 SHARED_FIELDS = {
-    "description",
     "recipe_servings",
     "recipe_yield_quantity",
     "recipe_yield",
@@ -80,6 +79,29 @@ def _without_linked_recipe(ingredient: RecipeIngredient) -> RecipeIngredient:
     )
 
 
+def _shared_view[R: RecipeSummary](recipe: R, share: CircleShare) -> R:
+    """
+    The recipe with every link to its own files replaced by the circle's protected routes.
+
+    This covers each text of the recipe, not only those that usually have links: whoever finds the recipe's id in
+    any of them can open its files without logging in, also after the recipe is no longer shared.
+    """
+    recipe_id = f"(?:{recipe.id}|{recipe.id.hex})"
+
+    def replace(value: Any) -> Any:
+        if isinstance(value, str):
+            links = f"/api/circles/shares/{share.id}/"
+            value = re.sub(f"/api/media/recipes/{recipe_id}/", links, value, flags=re.IGNORECASE)
+            return re.sub(recipe_id, str(share.id), value, flags=re.IGNORECASE)
+        if isinstance(value, list):
+            return [replace(item) for item in value]
+        if isinstance(value, BaseModel):
+            return value.model_copy(update={name: replace(getattr(value, name)) for name in type(value).model_fields})
+        return value
+
+    return replace(recipe)
+
+
 class CircleRecipeService(BaseService):
     """
     Recipes in circles, on behalf of one user.
@@ -117,25 +139,6 @@ class CircleRecipeService(BaseService):
             update={"recipe_ingredient": [_without_linked_recipe(row) for row in recipe.recipe_ingredient]}
         )
 
-    def _shared_view(self, share: CircleShare) -> RecipeOut:
-        """The recipe with every link to its own files replaced by the circle's protected routes"""
-        recipe = self._original(share)
-        media = re.compile(rf"/api/media/recipes/{recipe.id}/", re.IGNORECASE)
-
-        def replace(text: str | None) -> str:
-            text = media.sub(f"/api/circles/shares/{share.id}/", text or "")
-            return text.replace(str(recipe.id), str(share.id))
-
-        return recipe.model_copy(
-            update={
-                "description": replace(recipe.description),
-                "recipe_instructions": [
-                    step.model_copy(update={"text": replace(step.text)}) for step in recipe.recipe_instructions
-                ],
-                "notes": [note.model_copy(update={"text": replace(note.text)}) for note in recipe.notes],
-            }
-        )
-
     def _summary_fields(
         self,
         recipe: RecipeSummary,
@@ -152,6 +155,7 @@ class CircleRecipeService(BaseService):
             "circle_id": circle.id,
             "circle_name": circle.name,
             "name": recipe.name,
+            "description": recipe.description or "",
             "owner_name": owner_name,
             "is_mine": is_mine,
             "my_recipe": recipe.slug if is_mine else (copy.slug if copy else None),
@@ -184,7 +188,7 @@ class CircleRecipeService(BaseService):
             items=[
                 CircleRecipeSummary(
                     **self._summary_fields(
-                        recipe,
+                        _shared_view(recipe, shares[recipe.id]),
                         shares[recipe.id],
                         circle,
                         member.role,
@@ -204,7 +208,7 @@ class CircleRecipeService(BaseService):
     def get_one(self, share_id: UUID4) -> CircleRecipeOut:
         share, circle = self._visible_share(share_id)
         _, member = self.circles.membership(circle.id)
-        recipe = self._shared_view(share)
+        recipe = _shared_view(self._original(share), share)
         copy = self.circle_repo.copies_of([recipe.id], self.user.id).get(recipe.id)
         return CircleRecipeOut(
             **self._summary_fields(recipe, share, circle, member.role, self._owner_name(recipe), copy),
@@ -218,7 +222,7 @@ class CircleRecipeService(BaseService):
 
     def get_for_export(self, share_id: UUID4) -> RecipeOut:
         share, _ = self._visible_share(share_id)
-        return self._shared_view(share)
+        return _shared_view(self._original(share), share)
 
     def get_image(self, share_id: UUID4, image_type: RecipeImageTypes) -> Path:
         share, _ = self._visible_share(share_id)
@@ -350,6 +354,8 @@ class CircleRecipeService(BaseService):
                         "summary": step.summary,
                         "text": replace(step.text),
                         "duration_seconds": step.duration_seconds,
+                        "ingredient_references": [ref.model_dump() for ref in step.ingredient_references],
+                        "note_references": [ref.model_dump() for ref in step.note_references],
                     }
                     for step in original.recipe_instructions
                 ],

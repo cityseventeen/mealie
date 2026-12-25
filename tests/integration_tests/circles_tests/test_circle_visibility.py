@@ -196,11 +196,20 @@ def test_members_never_learn_the_id_that_opens_the_unprotected_media_routes(scen
         "PATCH",
         f"/api/recipes/{recipe.slug}",
         json={
+            "description": f'With saffron: <img src="/api/media/recipes/{recipe.id}/assets/card.txt">',
+            "recipeIngredient": [
+                {"title": f"Id {recipe.id}", "note": f"/api/media/recipes/{recipe.id}/assets/card.txt"}
+            ],
             "recipeInstructions": [
                 {"text": f'Look: <img src="/api/media/recipes/{recipe.id}/assets/card.txt">'},
-                {"text": f"Id {recipe.id}"},
+                {"title": f"Id {recipe.id}", "summary": f"Id {recipe.id.hex}", "text": f"Id {str(recipe.id).upper()}"},
             ],
-            "notes": [{"title": "Note", "text": f"/api/media/recipes/{str(recipe.id).upper()}/images/original.webp"}],
+            "notes": [
+                {
+                    "title": f"Id {recipe.id}",
+                    "text": f"/api/media/recipes/{str(recipe.id).upper()}/images/original.webp",
+                }
+            ],
             "extras": {"private": "value"},
         },
     )
@@ -218,11 +227,13 @@ def test_members_never_learn_the_id_that_opens_the_unprotected_media_routes(scen
         for private in ("private comment", "extras", str(recipe.group_id), str(recipe.household_id)):
             assert private not in text
 
-    # The rewritten link still shows the file, through the route that checks access
-    steps = answers[0].json()["steps"]
-    link = steps[0]["text"].split('"')[1]
-    assert link == f"{CIRCLES}/shares/{scene.shares['anna']}/assets/card.txt"
-    assert scene.bruno.call("GET", link).content == b"grandma's card"
+    # The rewritten links still show the file, through the route that checks access
+    detail = answers[0].json()
+    listed = next(row for row in answers[1].json()["items"] if row["id"] == scene.shares["anna"])
+    for text in (detail["steps"][0]["text"], detail["description"], listed["description"]):
+        link = text.split('"')[1]
+        assert link == f"{CIRCLES}/shares/{scene.shares['anna']}/assets/card.txt"
+        assert scene.bruno.call("GET", link).content == b"grandma's card"
 
 
 def test_browsers_must_not_keep_shared_files(scene: Scene):
