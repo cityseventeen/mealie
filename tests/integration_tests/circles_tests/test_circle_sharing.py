@@ -79,6 +79,7 @@ def full_recipe(person: Person) -> RecipeOut:
     unit = person.post("/api/units", {"name": "pinch", "abbreviation": "pn"})
     food = person.post("/api/foods", {"name": "saffron", "pluralName": "saffrons"})
     substitute = person.post("/api/foods", {"name": "turmeric"})
+    saffron, tip = str(uuid4()), str(uuid4())
     recipe = person.recipe(
         "Risotto",
         description="Yellow",
@@ -91,7 +92,7 @@ def full_recipe(person: Person) -> RecipeOut:
         tools=[{"name": "Pot"}],
         extras={"private": "x"},
         nutrition={"calories": "400"},
-        notes=[{"title": "Tip", "text": "Rest it"}],
+        notes=[{"title": "Tip", "text": "Rest it", "referenceId": tip}],
         recipeIngredient=[
             {
                 "title": "Base",
@@ -100,10 +101,19 @@ def full_recipe(person: Person) -> RecipeOut:
                 "food": food,
                 "note": "fresh",
                 "substitutions": [{"substituteFoodId": substitute["id"], "note": "half"}],
+                "referenceId": saffron,
             },
             {"note": "salt"},
         ],
-        recipeInstructions=[{"title": "Start", "summary": "Toast", "text": "Toast the rice"}],
+        recipeInstructions=[
+            {
+                "title": "Start",
+                "summary": "Toast",
+                "text": "Toast the rice",
+                "ingredientReferences": [{"referenceId": saffron}],
+                "noteReferences": [{"referenceId": tip}],
+            }
+        ],
     )
     add_files(person, recipe)
     text = f"See /api/media/recipes/{recipe.id}/assets/card.txt"
@@ -142,6 +152,11 @@ def test_a_copy_is_complete_independent_and_remembers_the_original(anna: Person,
     assert first.food and first.unit
     assert bruno.get(f"/api/foods/{first.food.id}")["name"] == "saffron"
     assert first.food.id != original.recipe_ingredient[0].food.id
+
+    # The step still points to its ingredient and its note
+    step = copy.recipe_instructions[0]
+    assert [ref.reference_id for ref in step.ingredient_references] == [first.reference_id]
+    assert [ref.reference_id for ref in step.note_references] == [copy.notes[0].reference_id]
 
     # Files are copied, and links inside the text point to them
     assert copy.description == f"See /api/media/recipes/{copy.id}/assets/card.txt"

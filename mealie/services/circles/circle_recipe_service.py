@@ -313,7 +313,7 @@ class CircleRecipeService(BaseService):
             "note": ingredient.note,
             "original_text": ingredient.original_text,
             "substitutions": substitutes,
-            "reference_id": str(uuid4()),
+            "reference_id": str(ingredient.reference_id),
         }
 
     def copy(self, share_id: UUID4) -> tuple[RecipeOut, bool]:
@@ -359,7 +359,10 @@ class CircleRecipeService(BaseService):
                     }
                     for step in original.recipe_instructions
                 ],
-                "notes": [{"title": note.title, "text": replace(note.text)} for note in original.notes],
+                "notes": [
+                    {"title": note.title, "text": replace(note.text), "reference_id": note.reference_id}
+                    for note in original.notes
+                ],
                 "nutrition": original.nutrition.model_dump(),
             },
             include_tags=True,
