@@ -6,6 +6,7 @@ import sqlalchemy as sa
 
 from mealie.db.db_setup import session_context
 from mealie.db.models.circles import Circle, CircleInvitation, CircleMember, CircleShare
+from mealie.services.circles.circle_service import CircleService
 from tests.utils.factories import random_email, random_string
 
 from .conftest import CIRCLES, Person
@@ -83,6 +84,24 @@ def test_there_is_always_one_owner(circle: str, anna: Person, bruno: Person, car
     assert roles(anna, circle) == {anna.id: "admin", bruno.id: "admin", carla.id: "owner"}
     set_role(anna, circle, bruno, "member", 403)
     anna.call("POST", f"{path}/leave", 204)
+
+
+@pytest.mark.parametrize("role", ["owner", "admin"])
+def test_a_request_that_loses_the_race_for_the_ownership_changes_nothing(
+    circle: str, anna: Person, bruno: Person, carla: Person, monkeypatch: pytest.MonkeyPatch, role: str
+):
+    """Anna hands the circle to Bruno while another request of hers, already past the checks, is still running"""
+    find_member = CircleService._other_member
+
+    def find_member_and_lose_the_race(*args):
+        member = find_member(*args)
+        monkeypatch.undo()
+        set_role(anna, circle, bruno, "owner")
+        return member
+
+    monkeypatch.setattr(CircleService, "_other_member", find_member_and_lose_the_race)
+    set_role(anna, circle, carla if role == "owner" else bruno, role, 403)
+    assert roles(anna, circle) == {anna.id: "admin", bruno.id: "owner", carla.id: "member"}
 
 
 def test_the_last_person_who_leaves_deletes_the_circle(anna: Person):

@@ -74,6 +74,19 @@ class RepositoryCircles:
         self.session.add(CircleMember(circle_id=circle_id, user_id=user_id, role=role))
         self.session.commit()
 
+    def change_role(self, circle_id: UUID4, user_id: UUID4, old: str, new: str) -> bool:
+        """
+        Changes the role if it is still `old`, in a single statement, so that of two requests at the same time only
+        the first one counts. Does not commit, so that it can be part of a larger change.
+        """
+        stmt = (
+            sa.update(CircleMember)
+            .where(CircleMember.circle_id == circle_id, CircleMember.user_id == user_id, CircleMember.role == old)
+            .values(role=new)
+            .execution_options(synchronize_session=False)
+        )
+        return cast(CursorResult, self.session.execute(stmt)).rowcount == 1
+
     def remove_member(self, circle_id: UUID4, user_id: UUID4) -> None:
         """
         Removes the member with everything they brought in. Their recipes are hidden as soon as the membership

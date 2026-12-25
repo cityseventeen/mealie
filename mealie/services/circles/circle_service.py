@@ -191,14 +191,18 @@ class CircleService(CircleInvitationReader):
 
     def set_role(self, circle_id: UUID4, user_id: UUID4, role: CircleRole) -> CircleOut:
         self._owned(circle_id)
-        member = self._other_member(circle_id, user_id)
-        if role == CircleRole.owner:
-            _, own_membership = self.membership(circle_id)
-            own_membership.role = CircleRole.admin
-        elif role == CircleRole.member:
+        old_role = self._other_member(circle_id, user_id).role
+        # The owner gives up the role before someone else gets it, so there are never two of them
+        own_role = CircleRole.admin if role == CircleRole.owner else CircleRole.owner
+        if not (
+            self.repo.change_role(circle_id, self.user_id, CircleRole.owner, own_role)
+            and self.repo.change_role(circle_id, user_id, old_role, role)
+        ):
+            self.repo.session.rollback()
+            raise PermissionDenied("The roles in this circle have just changed")
+        if role == CircleRole.member:
             # Someone who can no longer invite people should not have open invitations either
             self.repo.delete_invitations_by(circle_id, user_id)
-        member.role = role
         self.repo.session.commit()
         return self.get_one(circle_id)
 
